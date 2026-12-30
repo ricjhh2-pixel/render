@@ -1,55 +1,11 @@
 name: Render B6 Meme Story
 
+# Replaced by the B6 Studio 62 pipeline (see render-b6-studio.yml).
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "b6-meme-story/**"
-      - "!b6-meme-story/b6-meme-bug.mp4"
-      - "!b6-meme-story/frames/**"
-      - ".github/workflows/render-b6-meme.yml"
-
-permissions:
-  contents: write
 
 jobs:
-  render:
+  legacy:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install ffmpeg + fonts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core python3
-
-      - name: Render video on GitHub runner
-        run: |
-          python3 b6-meme-story/render.py
-          rm -f b6-meme-story/frames/f*.png
-          mkdir -p b6-meme-story/frames
-          ffmpeg -y -i b6-meme-story/b6-meme-bug.mp4 -vf "fps=1,scale=360:-2" b6-meme-story/frames/f%02d.png
-          ls -lh b6-meme-story/b6-meme-bug.mp4
-          ffprobe -v error -show_entries format=duration,size -of default b6-meme-story/b6-meme-bug.mp4
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: b6-meme-bug
-          path: |
-            b6-meme-story/b6-meme-bug.mp4
-            b6-meme-story/frames/
-
-      - name: Commit rendered output back to repo
-        if: github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add b6-meme-story/b6-meme-bug.mp4 b6-meme-story/frames
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-          git commit -m "Render B6 meme video on GitHub Actions"
-          git push
+      - run: echo "Legacy ffmpeg renderer retired; use Render B6 Studio."

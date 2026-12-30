@@ -1,11 +1,14 @@
 name: B6 Studio Doctor
 
 on:
-  workflow_dispatch:
   push:
     paths:
       - "b6-meme-story/studio/**"
+      - "ci-triggers/doctor.txt"
       - ".github/workflows/b6-studio-doctor.yml"
+
+permissions:
+  contents: write
 
 jobs:
   doctor:
@@ -21,14 +24,33 @@ jobs:
 
       - name: Install ffmpeg + Vulkan software renderer
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg mesa-vulkan-drivers libvulkan1 vulkan-tools
-          python3 -m pip install -r b6-meme-story/studio/requirements.txt
+          {
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg mesa-vulkan-drivers libvulkan1 vulkan-tools
+            python3 -m pip install -r b6-meme-story/studio/requirements.txt
+          } > /tmp/install.log 2>&1 || { cat /tmp/install.log; exit 1; }
 
       - name: Probe WebGPU adapter
         run: |
+          set +e
           cd b6-meme-story/studio
-          echo "--- vulkaninfo summary ---"
-          (vulkaninfo --summary 2>&1 | head -n 40) || true
-          echo "--- doctor (default) ---"
-          WGPU_LOG_LEVEL=info python3 studio.py doctor || true
+          {
+            echo "=== date ==="; date -u
+            echo "=== python ==="; python3 --version
+            echo "=== vulkan summary ==="
+            vulkaninfo --summary 2>&1 | head -n 60
+            echo "=== doctor (default) ==="
+            python3 studio.py doctor 2>&1
+            echo "=== exit: $? ==="
+            echo "=== doctor (WGPU_BACKEND=vulkan WGPU_LOG_LEVEL=info) ==="
+            WGPU_BACKEND=vulkan WGPU_LOG_LEVEL=info python3 studio.py doctor 2>&1 | tail -n 40
+            echo "=== exit: $? ==="
+          } > /tmp/doctor.log 2>&1
+          cat /tmp/doctor.log
+          cd ../..
+          mkdir -p ci-logs
+          cp /tmp/doctor.log ci-logs/doctor.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-logs/doctor.log
+          git diff --cached --quiet || { git commit -m "CI: B6 Studio doctor log"; git push; }
