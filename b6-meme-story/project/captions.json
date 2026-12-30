@@ -1,0 +1,38 @@
+[
+ {
+  "start": 0.25,
+  "end": 1.85,
+  "text": "My perfect flower.",
+  "y": 0.795
+ },
+ {
+  "start": 1.98,
+  "end": 3.5,
+  "text": "Not a single bug.",
+  "y": 0.795
+ },
+ {
+  "start": 3.85,
+  "end": 5.4,
+  "text": "Wait... one bug?",
+  "y": 0.79
+ },
+ {
+  "start": 5.85,
+  "end": 7.0,
+  "text": "Fixed it!",
+  "y": 0.795
+ },
+ {
+  "start": 7.55,
+  "end": 9.35,
+  "text": "Three more showed up.",
+  "y": 0.785
+ },
+ {
+  "start": 9.95,
+  "end": 11.75,
+  "text": "Fine. They live here.",
+  "y": 0.8
+ }
+]

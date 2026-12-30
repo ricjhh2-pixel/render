@@ -1,0 +1,2 @@
+<GPUAdapterInfo dict with vendor='llvmpipe', architecture='', device='llvmpipe (LLVM 22.1.2, 256 bits)', description='Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)', stackgroup_min_size=4, stackgroup_max_size=128, vendor_id=65541, device_id=0, adapter_type='CPU', backend_type='Vulkan'>
+DEVICE {"device": "llvmpipe (LLVM 22.1.2, 256 bits)", "adapter_type": "CPU", "backend_type": "Vulkan"}
