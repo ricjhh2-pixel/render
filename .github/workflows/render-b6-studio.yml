@@ -14,6 +14,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
+    timeout-minutes: 240
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,12 +54,47 @@ jobs:
           rm -f b6-meme-story/preview/probe-sheet-*.jpg
           ffmpeg -y -v error -pattern_type glob -i 'b6-meme-story/project/probe/frame-*.png' \
             -vf "scale=360:-1,tile=4x4" -frames:v 3 -q:v 3 b6-meme-story/preview/probe-sheet-%d.jpg
-          ls -lh b6-meme-story/preview
 
-      - name: Commit probe results
+      - name: Preview render (540p, full 12s, with sound)
+        run: |
+          cd b6-meme-story/studio
+          python3 studio.py preview ../project --out ../preview/preview.mp4 2>&1 | tee ../../ci-logs/preview.log
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default ../preview/preview.mp4
+
+      - name: Commit preview
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci-logs b6-meme-story/preview b6-meme-story/project/probe 2>/dev/null || true
-          git diff --cached --quiet || { git commit -m "CI: B6 Studio probe frames"; git push; }
+          git add ci-logs b6-meme-story/preview b6-meme-story/project 2>/dev/null || true
+          git diff --cached --quiet || { git commit -m "CI: B6 Studio preview render"; git push; }
+
+      - name: Final render (1080x1920, 30fps, with sound)
+        run: |
+          cd b6-meme-story/studio
+          python3 studio.py render ../project --out ../b6-meme-bug.mp4 2>&1 | tee ../../ci-logs/render.log
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default ../b6-meme-bug.mp4
+
+      - name: Build preview frames + final contact sheet
+        run: |
+          rm -rf b6-meme-story/frames && mkdir -p b6-meme-story/frames
+          ffmpeg -y -v error -i b6-meme-story/b6-meme-bug.mp4 -vf "fps=1,scale=360:-2" -q:v 3 b6-meme-story/frames/f%02d.jpg
+          ffmpeg -y -v error -i b6-meme-story/b6-meme-bug.mp4 -vf "fps=1,scale=270:-2,tile=4x3" -frames:v 1 -q:v 3 b6-meme-story/preview/final-sheet.jpg
+          ls -lh b6-meme-story/b6-meme-bug.mp4 b6-meme-story/frames b6-meme-story/preview
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: b6-meme-bug-studio62
+          path: |
+            b6-meme-story/b6-meme-bug.mp4
+            b6-meme-story/frames/
+            b6-meme-story/preview/final-sheet.jpg
+
+      - name: Commit final render
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci-logs b6-meme-story/b6-meme-bug.mp4 b6-meme-story/frames b6-meme-story/preview 2>/dev/null || true
+          git diff --cached --quiet || { git commit -m "Render B6 Studio 62 video on GitHub Actions"; git push; }
