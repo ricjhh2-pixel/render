@@ -21,8 +21,16 @@ A relatable dev meme told as a punchy stickman story:
 - `frames/` — preview frames (1 fps)
 
 ## Render
+
+### Lokal (Android/Termux)
 ```bash
 python3 b6-meme-story/render.py
 ```
-
 Requires `ffmpeg` and `python3`.
+
+### Render di GitHub Actions (repo public, 4-core CPU)
+Workflow: `.github/workflows/render-b6-meme.yml`
+
+- Otomatis jalan saat `render.py` / `story.md` / workflow di-push
+- Bisa jalan manual via tab **Actions** → **Render B6 Meme Story** → **Run workflow**
+- Hasil video di-upload sebagai **artifact** (`b6-meme-bug`) dan juga di-commit balik ke repo (branch `main`)

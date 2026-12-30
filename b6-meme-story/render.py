@@ -1,12 +1,19 @@
-import subprocess, os, shlex
+import subprocess, os
 
 out = "b6-meme-story/b6-meme-bug.mp4"
-font = "/system/fonts/DroidSans-Bold.ttf"
-if not os.path.exists(font):
-    font = "/system/fonts/Roboto-Regular.ttf"
+font_candidates = [
+    "/system/fonts/DroidSans-Bold.ttf",
+    "/system/fonts/Roboto-Bold.ttf",
+    "/system/fonts/Roboto-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+]
+font = next((p for p in font_candidates if os.path.exists(p)), "DejaVu-Sans-Bold")
 
 def dt(text, fs, y, start, end, color="white", x="(w-text_w)/2"):
-    t = text.replace("'", "\\'").replace(":", "\\:")
+    t = text.replace("\\", "\\\\").replace("'", "\\'").replace(":", "\\:").replace("%", "\\%")
     return f"drawtext=fontfile='{font}':text='{t}':fontcolor={color}:fontsize={fs}:x={x}:y={y}:enable='between(t,{start},{end})'"
 
 vf = [
@@ -65,9 +72,11 @@ cmd = [
     "-f","lavfi","-i","anullsrc=r=44100:cl=stereo",
     "-vf", vf_str,
     "-map","0:v","-map","1:a",
-    "-c:v","libx264","-pix_fmt","yuv420p","-r","30","-t","15",
+    "-c:v","libx264","-preset","veryfast","-crf","23",
+    "-pix_fmt","yuv420p","-r","30","-t","15",
     "-c:a","aac","-b:a","96k","-shortest", out
 ]
+print("using font:", font)
 print("running ffmpeg...")
 r = subprocess.run(cmd, capture_output=True, text=True)
 if r.returncode != 0:
