@@ -1,0 +1,12 @@
+.agents/
+skill/
+.venv/
+out/
+__pycache__/
+bin/*.so
+*.part.mp4
+preview*.json
+preview*.mp4
+probe-times.txt
+sound-events.json
+b6-snack/mix.wav
