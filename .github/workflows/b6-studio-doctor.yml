@@ -1,0 +1,34 @@
+name: B6 Studio Doctor
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "b6-meme-story/studio/**"
+      - ".github/workflows/b6-studio-doctor.yml"
+
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg + Vulkan software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg mesa-vulkan-drivers libvulkan1 vulkan-tools
+          python3 -m pip install -r b6-meme-story/studio/requirements.txt
+
+      - name: Probe WebGPU adapter
+        run: |
+          cd b6-meme-story/studio
+          echo "--- vulkaninfo summary ---"
+          (vulkaninfo --summary 2>&1 | head -n 40) || true
+          echo "--- doctor (default) ---"
+          WGPU_LOG_LEVEL=info python3 studio.py doctor || true
