@@ -1,0 +1,102 @@
+name: B6 Render
+
+# Jalankan manual: tab Actions -> B6 Render -> Run workflow.
+# Mesin B6 (Studio 62) diambil dari repo pihak ketiga doorlessai/stickman-video-director (lisensi MIT),
+# dikunci ke satu commit supaya isinya tidak berubah diam-diam. Hanya folder assets/b6/studio yang diambil.
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: "Folder proyek (berisi project.json, shots.json, captions.json, mix.wav)"
+        default: "projects/contoh"
+        required: true
+      mode:
+        description: "doctor = cek mesin saja, preflight = cek data, preview = video 540p, render = video 1080p"
+        type: choice
+        options: [doctor, preflight, preview, render]
+        default: doctor
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_SHA: a51dfdf12ddbdf48eae3a9bed0aaaccbf0b2bb88
+
+jobs:
+  b6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil mesin B6 (commit terkunci, hanya folder studio)
+        uses: actions/checkout@v4
+        with:
+          repository: doorlessai/stickman-video-director
+          ref: ${{ env.UPSTREAM_SHA }}
+          path: upstream
+          sparse-checkout: skills/directing-stickman-videos/assets/b6/studio
+          sparse-checkout-cone-mode: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pasang ffmpeg, compiler, dan driver Vulkan software (lavapipe)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg g++ mesa-vulkan-drivers libvulkan1 vulkan-tools
+
+      - name: Pasang paket Python (versi terkunci dari requirements.txt B6)
+        run: |
+          STUDIO="$GITHUB_WORKSPACE/upstream/skills/directing-stickman-videos/assets/b6/studio"
+          echo "STUDIO=$STUDIO" >> "$GITHUB_ENV"
+          python -m pip install -r "$STUDIO/requirements.txt"
+
+      - name: Bangun pustaka native dari kode sumber (bukan memakai file biner bawaan)
+        run: |
+          cd "$STUDIO"
+          rm -f bin/linux-x64.so
+          python build.py
+
+      - name: Siapkan proyek (suara senyap bila mix.wav belum ada)
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: |
+          case "$PROJECT" in /*|*..*) echo "Path proyek tidak valid"; exit 1;; esac
+          test -f "$PROJECT/project.json" || { echo "project.json tidak ada di $PROJECT"; exit 1; }
+          if [ ! -f "$PROJECT/mix.wav" ]; then
+            DUR=$(python -c "import json,sys;print(json.load(open(sys.argv[1]))['duration'])" "$PROJECT/project.json")
+            ffmpeg -v error -f lavfi -i anullsrc=r=48000:cl=mono -t "$DUR" -c:a pcm_s16le "$PROJECT/mix.wav"
+          fi
+          echo "PROJECT_ABS=$GITHUB_WORKSPACE/$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Doctor (cek GPU/WebGPU software dan pustaka)
+        run: |
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          echo "ICD: $VK_ICD_FILENAMES"
+          vulkaninfo --summary | head -20 || true
+          cd "$STUDIO"
+          python studio.py doctor
+
+      - name: Jalankan mode yang dipilih
+        if: ${{ inputs.mode != 'doctor' }}
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cd "$STUDIO"
+          if [ "$MODE" = "preflight" ]; then
+            python studio.py preflight "$PROJECT_ABS"
+          else
+            python studio.py "$MODE" "$PROJECT_ABS" --out "$GITHUB_WORKSPACE/out/$MODE.mp4"
+          fi
+
+      - name: Unggah hasil
+        if: ${{ always() && inputs.mode != 'doctor' && inputs.mode != 'preflight' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: b6-${{ inputs.mode }}
+          path: out/
+          if-no-files-found: warn
